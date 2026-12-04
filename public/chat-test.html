@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Secure Connect - Real Time Chat</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2563eb;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        button {
+            padding: 12px 18px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #messages {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+
+        .message {
+            padding: 8px;
+            margin: 8px 0;
+            background: #dbeafe;
+            border-radius: 6px;
+        }
+
+        .system {
+            color: #64748b;
+            font-style: italic;
+            margin: 8px 0;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+        }
+
+        .status {
+            text-align: center;
+            margin: 10px;
+            color: green;
+        }
+    </style>
+
+</head>
+
+
+<body>
+
+    <div class="container">
+
+        <h1>Secure Connect</h1>
+
+        <h3>Real-Time Chat Application</h3>
+
+
+        <!-- USER DETAILS -->
+
+        <input type="text" id="username" placeholder="Enter your username">
+
+        <input type="text" id="room" placeholder="Enter room name" value="general">
+
+        <button onclick="joinRoom()">
+            Join Room
+        </button>
+
+
+        <div class="status" id="status">
+            Connecting...
+        </div>
+
+
+        <hr>
+
+
+        <!-- CHAT MESSAGES -->
+
+        <h3>Chat Messages</h3>
+
+        <div id="messages"></div>
+
+
+        <!-- MESSAGE INPUT -->
+
+        <div class="chat-input">
+
+            <input type="text" id="message" placeholder="Type your message...">
+
+            <button onclick="sendMessage()">
+                Send
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- SOCKET.IO CLIENT -->
+
+    <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+
+
+    <script>
+
+        // CONNECT TO SERVER
+
+        const socket = io("http://localhost:5000");
+
+        let currentRoom = "";
+
+        let joined = false;
+
+
+        // CONNECTION STATUS
+
+        socket.on("connect", () => {
+
+            document.getElementById("status").textContent =
+                "Connected to Server";
+
+        });
+
+
+        socket.on("disconnect", () => {
+
+            joined = false;
+
+            document.getElementById("status").textContent =
+                "Disconnected from Server";
+
+        });
+
+
+        // DISPLAY MESSAGES SAFELY
+
+        function displayMessage(username, message, className = "message") {
+
+            const messages = document.getElementById("messages");
+
+            const messageDiv = document.createElement("div");
+
+            messageDiv.className = className;
+
+            const usernameElement = document.createElement("strong");
+
+            usernameElement.textContent = username + ": ";
+
+            const messageElement = document.createElement("span");
+
+            messageElement.textContent = message;
+
+            messageDiv.appendChild(usernameElement);
+
+            messageDiv.appendChild(messageElement);
+
+            messages.appendChild(messageDiv);
+
+            messages.scrollTop = messages.scrollHeight;
+
+        }
+
+
+        // JOIN ROOM
+
+        function joinRoom() {
+
+            const username =
+                document.getElementById("username").value.trim();
+
+            const room =
+                document.getElementById("room").value.trim();
+
+
+            if (!username || !room) {
+
+                alert("Please enter username and room name");
+
+                return;
+
+            }
+
+            if (!/^[a-zA-Z0-9_-]{1,50}$/.test(room)) {
+
+                alert("Room name can contain only letters, numbers, _ and -");
+
+                return;
+
+            }
+
+
+            if (!socket.connected) {
+
+                alert("Server is not connected");
+
+                return;
+
+            }
+
+
+            // Set username on server
+
+            socket.emit("setUsername", username);
+
+
+            // Join room
+
+            currentRoom = room;
+
+            socket.emit("joinRoom", currentRoom);
+
+            joined = true;
+
+
+            document.getElementById("status").textContent =
+                "Joined Room: " + currentRoom;
+
+
+            displayMessage(
+                "System",
+                username + " joined " + currentRoom,
+                "system"
+            );
+
+        }
+
+
+        // SEND MESSAGE
+
+        function sendMessage() {
+
+            const message =
+                document.getElementById("message").value.trim();
+
+
+            if (!joined) {
+
+                alert("Please join a room first");
+
+                return;
+
+            }
+
+
+            if (!message) {
+
+                alert("Please enter a message");
+
+                return;
+
+            }
+
+
+            if (message.length > 1000) {
+
+                alert("Message cannot exceed 1000 characters");
+
+                return;
+
+            }
+
+
+            socket.emit("sendMessage", {
+
+                room: currentRoom,
+
+                message: message
+
+            });
+
+
+            document.getElementById("message").value = "";
+
+        }
+
+
+        // RECEIVE MESSAGE
+
+        socket.on("receiveMessage", (data) => {
+
+            displayMessage(
+                data.username,
+                data.message
+            );
+
+        });
+
+
+        // USER JOINED EVENT
+
+        socket.on("userJoined", (data) => {
+
+            displayMessage(
+                "System",
+                data.message,
+                "system"
+            );
+
+        });
+
+
+        // ERROR MESSAGE
+
+        socket.on("errorMessage", (message) => {
+
+            alert(message);
+
+        });
+
+
+        // SEND MESSAGE USING ENTER KEY
+
+        document.getElementById("message")
+            .addEventListener("keypress", (event) => {
+
+                if (event.key === "Enter") {
+
+                    sendMessage();
+
+                }
+
+            });
+
+    </script>
+
+</body>
+
+</html>
